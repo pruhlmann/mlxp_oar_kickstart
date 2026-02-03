@@ -1,0 +1,12 @@
+[project]
+name = "mlxp-oar-kickstart"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "mlxp>=1.0.4",
+    "sbi>=0.23",
+    "torch>=2.0",
+    "matplotlib>=3.7",
+    "pandas>=2.0",
+]
