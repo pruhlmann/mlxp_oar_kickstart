@@ -1,0 +1,3 @@
+arch: maf
+hidden_features: 50
+num_transforms: 5

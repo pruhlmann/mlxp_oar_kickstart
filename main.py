@@ -13,47 +13,50 @@ def set_seeds(seed):
 @mlxp.launch(config_path="configs", seeding_function=set_seeds)
 def main(ctx: mlxp.Context) -> None:
     # Heavy imports inside the decorated function so that mlxpsub can parse
-    # the script on the head node without loading torch/sbi.
+    # the script on the head node without loading torch/sbi/sbibm.
     import torch
-    from sbi.inference import NPE
-    from sbi.neural_nets import posterior_nn
-    from sbi.utils import BoxUniform
+    import sbibm
+    from sbi.inference import NPE, NLE, NRE
+    from sbi.neural_nets import posterior_nn, likelihood_nn, classifier_nn
 
     cfg = ctx.config
 
     # Also seed torch (seeding_function only handles random/numpy)
     torch.manual_seed(cfg.seed)
 
-    # --- Prior ---
-    dim = cfg.simulator.dim
-    prior = BoxUniform(
-        low=torch.full((dim,), cfg.prior.low),
-        high=torch.full((dim,), cfg.prior.high),
-    )
-
-    # --- Simulator ---
-    # Linear Gaussian: x = theta + 1.0 + noise
-    # Analytically, the posterior given x_obs is:
-    #   N(x_obs - 1.0, noise_std^2 * I) truncated to the prior support
-    # For x_obs well inside the prior bounds, truncation has negligible effect.
-    noise_std = cfg.simulator.noise_std
-
-    def simulator(theta):
-        return theta + 1.0 + noise_std * torch.randn_like(theta)
+    # --- Task: Two Moons ---
+    task = sbibm.get_task("two_moons")
+    prior = task.get_prior_dist()
+    simulator = task.get_simulator()
 
     # --- Simulate training data ---
     theta = prior.sample((cfg.num_simulations,))
     x = simulator(theta)
 
-    # --- Build neural density estimator ---
-    density_estimator = posterior_nn(
-        model=cfg.model.density_estimator,
-        hidden_features=cfg.model.hidden_features,
-        num_transforms=cfg.model.num_transforms,
-    )
+    # --- Build neural network ---
+    nn_builders = {
+        "posterior_nn": posterior_nn,
+        "likelihood_nn": likelihood_nn,
+        "classifier_nn": classifier_nn,
+    }
+    nn_builder_fn = nn_builders[cfg.estimator.nn_builder]
 
-    # --- Train NPE ---
-    inference = NPE(prior=prior, density_estimator=density_estimator)
+    nn_kwargs = {"model": cfg.model.arch, "hidden_features": cfg.model.hidden_features}
+    if hasattr(cfg.model, "num_transforms"):
+        nn_kwargs["num_transforms"] = cfg.model.num_transforms
+
+    net = nn_builder_fn(**nn_kwargs)
+
+    # --- Build inference object ---
+    inference_classes = {"npe": NPE, "nle": NLE, "nre": NRE}
+    InferenceClass = inference_classes[cfg.estimator.name]
+
+    if cfg.estimator.name == "nre":
+        inference = InferenceClass(prior=prior, classifier=net)
+    else:
+        inference = InferenceClass(prior=prior, density_estimator=net)
+
+    # --- Train ---
     inference.append_simulations(theta, x)
     density_estimator = inference.train(
         training_batch_size=cfg.training.batch_size,
@@ -70,31 +73,11 @@ def main(ctx: mlxp.Context) -> None:
             log_name="training",
         )
 
-    # --- Evaluate posterior ---
-    x_obs = torch.tensor(cfg.eval.x_obs, dtype=torch.float32)
-    samples = posterior.sample(
-        (cfg.eval.num_posterior_samples,), x=x_obs
-    )
-    posterior_mean = samples.mean(dim=0)
-
-    # Analytical ground truth: posterior mean ≈ x_obs - 1.0
-    true_mean = x_obs - 1.0
-    mean_error = float((posterior_mean - true_mean).norm())
-    posterior_std = float(samples.std(dim=0).mean())
-
-    ctx.logger.log_metrics(
-        {
-            "posterior_mean_error": mean_error,
-            "posterior_std": posterior_std,
-        },
-        log_name="eval",
-    )
-
     # --- Save checkpoint ---
     ctx.logger.log_checkpoint(posterior, log_name="posterior")
 
-    print(f"Posterior mean error: {mean_error:.4f}")
-    print(f"Posterior std (avg):  {posterior_std:.4f}")
+    final_loss = summary["training_loss"][-1]
+    print(f"Training complete. Final loss: {final_loss:.4f}")
 
 
 if __name__ == "__main__":

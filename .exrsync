@@ -1,0 +1,12 @@
+.git/
+.venv/
+__pycache__/
+logs/
+sbi-logs/
+.work_dir/
+.claude/
+.ruff_cache/
+.mypy_cache/
+*.pyc
+results_summary.png
+database.json

@@ -1,0 +1,3 @@
+arch: nsf
+hidden_features: 64
+num_transforms: 8

@@ -1,0 +1,2 @@
+arch: resnet
+hidden_features: 50

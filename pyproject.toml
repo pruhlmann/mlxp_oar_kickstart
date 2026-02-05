@@ -2,11 +2,22 @@
 name = "mlxp-oar-kickstart"
 version = "0.1.0"
 description = "Add your description here"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
     "mlxp>=1.0.4",
     "sbi>=0.23",
+    "sbibm",
     "torch>=2.0",
     "matplotlib>=3.7",
     "pandas>=2.0",
+    "numpy",
 ]
+
+[tool.uv]
+override-dependencies = ["elfi ; sys_platform == 'never'"]
+
+[tool.basedpyright]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"
+reportAssignmentType = "none"

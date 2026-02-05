@@ -1,27 +1,18 @@
+defaults:
+  - estimator: npe
+  - model: maf
+  - _self_
+
 seed: 42
-
-simulator:
-  noise_std: 0.1
-  dim: 2
-
 num_simulations: 1000
-
-prior:
-  low: -2.0
-  high: 2.0
-
-model:
-  density_estimator: "maf"   # "maf" or "nsf"
-  hidden_features: 50
-  num_transforms: 5
-
-optimizer:
-  lr: 5.0e-4
+num_observation: 1
 
 training:
   batch_size: 200
   stop_after_epochs: 20
 
+optimizer:
+  lr: 5.0e-4
+
 eval:
-  num_posterior_samples: 10000
-  x_obs: [0.5, 0.5]
+  num_posterior_samples: 5000

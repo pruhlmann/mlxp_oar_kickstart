@@ -6,7 +6,7 @@
 source .venv/bin/activate
 
 python main.py \
-    optimizer.lr=5e-4,1e-3,1e-2 \
-    model.hidden_features=50,100 \
-    num_simulations=500,1000,5000 \
+    estimator=npe,nle \
+    model=maf,nsf \
+    num_simulations=100,1000,10000 \
     seed=1,2,3
